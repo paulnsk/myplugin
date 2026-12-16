@@ -115,7 +115,7 @@ function read(path) {
     const e = entities.get(id);
     const p = parent.get(id);
     const own = `${e.type.replace('IFC', '')}:${nameOf(id)}`;
-    const result = p ? spatialPath(p) + ' / ' + own : own;
+    const result = p ? spatialPath(p) + ' » ' + own : own;
     pathCache.set(id, result);
     return result;
   };

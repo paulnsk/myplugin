@@ -37,7 +37,7 @@ const boxDiff = (a, b) => Math.max(maxAbs(sub(a.min, b.min)), maxAbs(sub(a.max, 
 const rotDiff = (a, b) => Math.max(...a.r.flatMap((c, i) => c.map((x, k) => Math.abs(x - b.r[i][k]))));
 const contains = (outer, inner, tol) => inner.min.every((v, k) => v >= outer.min[k] - tol) && inner.max.every((v, k) => v <= outer.max[k] + tol);
 const lastSegment = container => {
-  const last = container.replace(/ \(вложен\)$/, '').split(' / ').pop();
+  const last = container.replace(/ \(вложен\)$/, '').split(' » ').pop();
   return last.startsWith('SITE:') ? 'SITE' : last;
 };
 const describe = x => `${x.type} "${x.name}" ${x.gid}`;
@@ -217,8 +217,8 @@ function analyzeProject(manifest, tol) {
     });
     if (key.startsWith('Territory:') && n1) guard(`площадка ${key}`, () => {
       const id = key.slice('Territory:'.length);
-      const sites = ids(n1).spatialItems.map(s => s.path.split(' / ').pop()).filter(s => s.startsWith('SITE:')).map(s => s.slice(5));
-      check(`площадка ${key}`, sites.includes(id) ? 'PASS' : 'FAIL', { sites: sites.length }, [`IFCSITE: ${sites.join(', ')}`]);
+      const sites = ids(n1).spatialItems.map(s => s.path.split(' » ').pop()).filter(s => s.startsWith('SITE:')).map(s => s.slice(5));
+      check(`площадка ${key}`, sites.some(s => s === id || s.startsWith(`${id} - `)) ? 'PASS' : 'FAIL', { sites: sites.length }, [`IFCSITE: ${sites.join(', ')}`]);
     });
   }
 
@@ -280,10 +280,10 @@ function analyzeProject(manifest, tol) {
 // Точки пространственных элементов с одинаковым путём: старая и новая выгрузки ставят этажи по-разному (фикс точки этажа).
 function spatialPlacements(aPath, bPath, tol) {
   const a = ids(aPath), b = ids(bPath), ma = geometry(aPath), mb = geometry(bPath);
-  const pb = new Map(b.spatialItems.map(s => [s.path.split(' / ').slice(2).join(' / '), s.gid]));
+  const pb = new Map(b.spatialItems.map(s => [s.path.split(' » ').slice(2).join(' » '), s.gid]));
   const result = [];
   for (const s of a.spatialItems) {
-    const k = s.path.split(' / ').slice(2).join(' / ');
+    const k = s.path.split(' » ').slice(2).join(' » ');
     const p = ma.spatial.get(s.gid), q = mb.spatial.get(pb.get(k));
     if (!k || !p || !q || !p.m || !q.m) continue;
     if (len(sub(p.m.t, q.m.t)) > tol) result.push(`${k}: (${p.m.t.map(v => v.toFixed(0))}) → (${q.m.t.map(v => v.toFixed(0))})`);
