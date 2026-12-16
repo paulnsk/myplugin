@@ -123,7 +123,7 @@ function read(path) {
     const pos = ref(e.args[2]) ? axis3(ref(e.args[2])) : IDENTITY;
     let local;
     switch (e.type) {
-      case 'IFCCIRCLEPROFILEDEF': { const r = num(e.args[3]); local = [[-r, -r, 0], [r, -r, 0], [r, r, 0], [-r, r, 0]]; break; }
+      case 'IFCCIRCLEPROFILEDEF': { const r = num(e.args[3]); local = Array.from({ length: 64 }, (_, k) => [r * Math.cos(k * Math.PI / 32), r * Math.sin(k * Math.PI / 32), 0]); break; }
       case 'IFCRECTANGLEPROFILEDEF': { const x = num(e.args[3]) / 2, y = num(e.args[4]) / 2; local = [[-x, -y, 0], [x, -y, 0], [x, y, 0], [-x, y, 0]]; break; }
       case 'IFCARBITRARYCLOSEDPROFILEDEF': {
         const curve = ent(ref(e.args[2]));
