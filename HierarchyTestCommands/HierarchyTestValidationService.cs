@@ -44,12 +44,33 @@ public sealed class HierarchyTestValidationService
 
     public void Validate()
     {
+        var result = ValidateRecords();
+        if (result == null)
+        {
+            _messageBox.Show("Нет сохранённых тестовых выгрузок. Выполните CW_HIERARCHY_TEST_GENERATE3D.", "Проверка стенда", MessageBoxImage.Information);
+            return;
+        }
+        var (summary, diagnostics) = result.Value;
+        var text = string.Join("\n", summary);
+        if (diagnostics.Count == 0)
+        {
+            _messageBox.Show(text, "Проверка стенда", MessageBoxImage.Information);
+        }
+        else
+        {
+            _messageBox.Show(text, "Проверка стенда", MessageBoxImage.Warning, "Подробности",
+                () => _outputLog.ShowOutput(diagnostics, new AreaHierarchyLogTreeTemplates(), title: "Проверка тестовых выгрузок"));
+        }
+    }
+
+    /// <summary>Сводка и ошибки без окон; null — сохранённых выгрузок нет.</summary>
+    internal (List<string> Summary, List<OperationOutputEntry> Diagnostics)? ValidateRecords()
+    {
         var scene = HierarchyTestExport.ReadScene();
         var records = Directory.GetFiles(HierarchyTestExport.ProjectDirectory, "hierarchy-export-*.json").OrderBy(x => x).ToArray();
         if (records.Length == 0)
         {
-            _messageBox.Show("Нет сохранённых тестовых выгрузок. Выполните CW_HIERARCHY_TEST_GENERATE3D.", "Проверка стенда", MessageBoxImage.Information);
-            return;
+            return null;
         }
         var diagnostics = new List<OperationOutputEntry>();
         var summary = new List<string>();
@@ -86,17 +107,7 @@ public sealed class HierarchyTestValidationService
                 _documents.ActivateAcadDrawing(originalDrawing);
             }
         }
-
-        var text = string.Join("\n", summary);
-        if (diagnostics.Count == 0)
-        {
-            _messageBox.Show(text, "Проверка стенда", MessageBoxImage.Information);
-        }
-        else
-        {
-            _messageBox.Show(text, "Проверка стенда", MessageBoxImage.Warning, "Подробности",
-                () => _outputLog.ShowOutput(diagnostics, new AreaHierarchyLogTreeTemplates(), title: "Проверка тестовых выгрузок"));
-        }
+        return (summary, diagnostics);
     }
 
     private void ValidateExport(

@@ -60,8 +60,8 @@ internal sealed class HierarchyTestExpectedCoordinates
     private Point3d PlaceInRoot(HierarchyTestContour contour, Point3d point)
     {
         var marker = GetMarker(contour);
-        // Сначала свой маркер: перенос начала отсчёта, обратный поворот и добавление высоты.
-        var local = Rotate(point - new Point3d(marker.X, marker.Y, 0), -marker.Rotation);
+        // Сначала свой маркер: перенос начала отсчёта, поворот на угол маркера (как CreateOwnTransform продукта) и добавление высоты.
+        var local = Rotate(point - new Point3d(marker.X, marker.Y, 0), marker.Rotation);
         local += new Point3d(0, 0, marker.Height + (_export.UseFloorAbsoluteHeight && contour.Kind == "Floor" ? contour.FloorHeight : 0));
         if (IsRoot(contour))
         {

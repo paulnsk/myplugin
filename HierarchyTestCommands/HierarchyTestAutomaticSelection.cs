@@ -207,6 +207,13 @@ internal sealed class HierarchyTestAutomaticSelection
     private static void Click(FrameworkElement element)
     {
         var point = element.PointToScreen(new Point(element.ActualWidth / 2, element.ActualHeight / 2));
+        // Клик получает окно под курсором: если строку перекрыло чужое окно, клик ушёл бы туда.
+        var source = PresentationSource.FromVisual(element) as HwndSource
+            ?? throw new InvalidOperationException("Строка рута не показана на экране.");
+        if (GetAncestor(WindowFromPoint(new NativePoint { X = (int)point.X, Y = (int)point.Y }), RootAncestor) != GetAncestor(source.Handle, RootAncestor))
+        {
+            throw new InvalidOperationException("Строку рута перекрывает другое окно: выведите nanoCAD на передний план и повторите.");
+        }
         if (!SetCursorPos((int)point.X, (int)point.Y))
         {
             throw new InvalidOperationException("Не удалось переместить мышь к строке рута.");
@@ -214,6 +221,21 @@ internal sealed class HierarchyTestAutomaticSelection
         mouse_event(0x0002, 0, 0, 0, UIntPtr.Zero);
         mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero);
     }
+
+    private const uint RootAncestor = 2;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativePoint
+    {
+        public int X;
+        public int Y;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr WindowFromPoint(NativePoint point);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetAncestor(IntPtr window, uint flags);
 
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]

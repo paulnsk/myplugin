@@ -80,7 +80,19 @@ public sealed class HierarchyTestExportService
 
     public void ExportAll()
     {
-        var summary = new List<string>();
+        var summary = ExportAllRecords().Select(x => $"{x.Result.RootText} ({x.Coordinates}): {Status(x.Result)}");
+        _messageBox.Show(string.Join("\n", summary), "Тестовые 3D-модели", MessageBoxImage.Information);
+    }
+
+    internal static string Status(HierarchyTestExport result)
+    {
+        ThrowIf.Argument.IsNull(result, nameof(result));
+        return result.EmptyModelMessage != null ? "нет объектов, DWG не создан" : result.GenerationFailed ? "ОШИБКА" : "DWG сохранён";
+    }
+
+    internal List<(string Coordinates, HierarchyTestExport Result)> ExportAllRecords()
+    {
+        var results = new List<(string Coordinates, HierarchyTestExport Result)>();
         var first = new HierarchyTestAutomaticSelection(0, false, _dialogStack);
         Generate(first, "нулевые координаты");
         Generate(new HierarchyTestAutomaticSelection(0, true, _dialogStack), "XYZ и поворот");
@@ -88,14 +100,13 @@ public sealed class HierarchyTestExportService
         {
             Generate(new HierarchyTestAutomaticSelection(index, false, _dialogStack), "нулевые координаты");
         }
-        _messageBox.Show(string.Join("\n", summary), "Тестовые 3D-модели", MessageBoxImage.Information);
+        return results;
 
         void Generate(HierarchyTestAutomaticSelection automatic, string coordinates)
         {
             var result = Export(automatic)
                 ?? throw new InvalidOperationException("Автоматическая выгрузка остановлена до подтверждения выбора.");
-            var status = result.EmptyModelMessage != null ? "нет объектов, DWG не создан" : result.GenerationFailed ? "ОШИБКА" : "DWG сохранён";
-            summary.Add($"{result.RootText} ({coordinates}): {status}");
+            results.Add((coordinates, result));
         }
     }
 

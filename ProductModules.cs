@@ -16,7 +16,7 @@ namespace MyPlugin;
 public interface IProductDemoGenerator
 {
     /// <summary>Создать демо-проект; false — модуль такого демо не знает.</summary>
-    bool Generate(string demoId);
+    bool Generate(string demoId, string? directory, Action<string>? log);
 }
 
 internal static class ProductModules
@@ -37,14 +37,14 @@ internal static class ProductModules
         return context.Assemblies.FirstOrDefault(x => x.GetName().Name == name) ?? context.LoadFromAssemblyPath(path);
     }
 
-    internal static void GenerateDemo(string demoId)
+    internal static void GenerateDemo(string demoId, string? directory = null, Action<string>? log = null)
     {
         var assembly = Load()
             ?? throw new InvalidOperationException("Для текущего продукта нет модуля MyPlugin с демо-проектами. Демо PSA-12661 создаётся в nanoCAD BIM ВК.");
         var generators = assembly.GetExportedTypes()
             .Where(x => !x.IsAbstract && typeof(IProductDemoGenerator).IsAssignableFrom(x))
             .Select(x => (IProductDemoGenerator)Activator.CreateInstance(x)!).ToArray();
-        if (!generators.Any(x => x.Generate(demoId)))
+        if (!generators.Any(x => x.Generate(demoId, directory, log)))
         {
             throw new InvalidOperationException($"Модуль {assembly.GetName().Name} не умеет строить демо {demoId}. Демо PSA-12661 создаётся в nanoCAD BIM ВК.");
         }

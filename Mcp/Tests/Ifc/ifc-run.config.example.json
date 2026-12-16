@@ -1,0 +1,13 @@
+{
+  "url": "http://127.0.0.1:19426/mcp/",
+  "runsDirectory": "C:\\Temp\\ifc-mcp-runs",
+  "tolerance": 0.5,
+  "vk": {
+    "etalon": "C:\\path\\to\\water-supply-project.zip",
+    "scenes": ["psa12661_old", "psa12661_boiler", "psa12661_no_floors", "psa12816_error_loop"]
+  },
+  "electro": {
+    "etalon": "C:\\path\\to\\electrical-project.zip",
+    "scenes": ["sample", "rotations", "basic", "psa12722", "psa12707"]
+  }
+}

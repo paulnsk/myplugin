@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using Evos.Api.Model.Output;
 using Nanosoft.Acad;
@@ -32,7 +33,7 @@ public sealed class WaterSupplyDemoGenerator : IProductDemoGenerator
     // Имя папки и проекта — как у соседних автотестов в UnitTestBox\AutoTestSamples\WaterSupply.
     private const string Psa12816AutoTestProjectName = "PSA-12816 Вводы вне этажей";
 
-    public bool Generate(string demoId)
+    public bool Generate(string demoId, string? directory, Action<string>? log)
     {
         Action<WaterSupplyPsa12661Scenes>? build = demoId switch
         {
@@ -49,7 +50,11 @@ public sealed class WaterSupplyDemoGenerator : IProductDemoGenerator
         }
 
         var console = CwPlatform.ResolveNotNull<IAcadHighlightManager>();
-        void Log(string line) => console.AcadConsolePrint("\n" + line);
+        void Log(string line)
+        {
+            console.AcadConsolePrint("\n" + line);
+            log?.Invoke(line);
+        }
         if (CwPlatform.ResolveNotNull<IApplicationInformation>().ApplicationType != ApplicationTypeEnum.WaterSupply)
         {
             throw new InvalidOperationException("Демо PSA-12661 создаётся в nanoCAD BIM ВК.");
@@ -57,7 +62,7 @@ public sealed class WaterSupplyDemoGenerator : IProductDemoGenerator
 
         try
         {
-            Run(demoId, build, Log);
+            Run(demoId, directory, build, Log);
         }
         catch (Exception exception) when (exception is MissingMethodException or MissingFieldException or TypeLoadException)
         {
@@ -67,13 +72,15 @@ public sealed class WaterSupplyDemoGenerator : IProductDemoGenerator
         return true;
     }
 
-    private static void Run(string demoId, Action<WaterSupplyPsa12661Scenes> build, Action<string> log)
+    private static void Run(string demoId, string? directory, Action<WaterSupplyPsa12661Scenes> build, Action<string> log)
     {
         var projects = new HierarchyTestProjectService(CwPlatform.ResolveNotNull<IAcadNetFactory>(), CwPlatform.ResolveNotNull<IEngProjectService>());
         IAcadNet? net;
         using (var closer = new WaterSupplySettingsWindowCloser())
         {
-            net = projects.Create(ProjectTypes.WaterSupply, RootDirectory, demoId == Psa12816AutoTest ? Psa12816AutoTestProjectName : null);
+            net = directory == null
+                ? projects.Create(ProjectTypes.WaterSupply, RootDirectory, demoId == Psa12816AutoTest ? Psa12816AutoTestProjectName : null)
+                : projects.Create(ProjectTypes.WaterSupply, Path.GetDirectoryName(directory)!, Path.GetFileName(directory));
             if (closer.Closed)
             {
                 log($"{demoId}: окно настроек, которое ВК всегда показывает при создании проекта, закрыто автоматически.");

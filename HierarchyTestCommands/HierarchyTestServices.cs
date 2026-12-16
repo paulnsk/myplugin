@@ -1,4 +1,9 @@
 using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Evos.Api.Model.Output;
+using Guard;
 using Nanosoft.Acad;
 using Nanosoft.Acad.Net;
 using Nanosoft.Acad.Interop.NativeComponent;
@@ -10,6 +15,7 @@ using Nanosoft.Platform.PlatformIfaces;
 using Nanosoft.Studio;
 using Nanosoft.Studio.Utils;
 using Nanosoft.Utils;
+using Newtonsoft.Json;
 
 namespace MyPlugin.HierarchyTestCommands;
 
@@ -113,10 +119,49 @@ internal sealed class HierarchyTestServices
         CwPlatform.ResolveNotNull<IAcadHighlightManager>().AcadConsolePrint($"\n{task}: {hint}");
     }
 
+    /// <summary>Сцена с паспортом в новом каталоге directory. Открытый рабочий набор закрывает вызывающий: здесь закрытие спросит о сохранении.</summary>
+    internal string GenerateScene(HierarchyTestScene scene, string directory)
+    {
+        ThrowIf.Argument.IsNull(scene, nameof(scene));
+        ThrowIf.Argument.IsNull(directory, nameof(directory));
+        if (CwPlatform.ResolveNotNull<IApplicationInformation>().ApplicationType != ApplicationTypeEnum.Electrica)
+        {
+            throw new InvalidOperationException("Тестовые сцены иерархии создаются в Электрике.");
+        }
+        var net = _projects.Create(ProjectTypes.Electrica, Path.GetDirectoryName(directory)!, Path.GetFileName(directory))
+            ?? throw new InvalidOperationException("Прежний рабочий набор не закрыт.");
+        _objects.ResetForProject();
+        var plans = scene.Contours.Select(x => x.Plan).Prepend(HierarchyTestConstants.FirstPlanName).Distinct().ToArray();
+        for (var index = 0; index < plans.Length; index++)
+        {
+            if (index > 0)
+            {
+                net = _projects.AddAndActivatePlan(plans[index]);
+            }
+            _painter.Draw(net, scene, plans[index]);
+            _documents.ZoomAll();
+        }
+        _projects.ActivatePlan(HierarchyTestConstants.FirstPlanName);
+        var workspace = global::Nanosoft.Studio.Studio.Instance.Workspace;
+        workspace.SaveAll();
+        var descriptionPath = Path.Combine(Path.GetDirectoryName(workspace.Path)!, "hierarchy-test-scene.json");
+        File.WriteAllText(descriptionPath, JsonConvert.SerializeObject(scene, Formatting.Indented));
+        return descriptionPath;
+    }
+
+    internal List<(string Coordinates, HierarchyTestExport Result)> ExportAllRecords() => CreateExportService().ExportAllRecords();
+
+    internal (List<string> Summary, List<OperationOutputEntry> Diagnostics)? ValidateRecords() => CreateValidationService().ValidateRecords();
+
+    private HierarchyTestExportService CreateExportService() => new(CwPlatform.ResolveNotNull<IHierarchy3DGenerationService>(),
+        _documents, _projects, CwPlatform.ResolveNotNull<IDialogStackMessageBox>(), CwPlatform.ResolveNotNull<IDialogStack>());
+
+    private HierarchyTestValidationService CreateValidationService() => new(CwPlatform.ResolveNotNull<IAcadNetFactory>(), _documents,
+        CwPlatform.ResolveNotNull<IDialogStackMessageBox>(), CwPlatform.ResolveNotNull<IOutputLogService>());
+
     internal void Export(bool all)
     {
-        var service = new HierarchyTestExportService(CwPlatform.ResolveNotNull<IHierarchy3DGenerationService>(),
-            _documents, _projects, CwPlatform.ResolveNotNull<IDialogStackMessageBox>(), CwPlatform.ResolveNotNull<IDialogStack>());
+        var service = CreateExportService();
         if (all)
         {
             service.ExportAll();
@@ -129,7 +174,6 @@ internal sealed class HierarchyTestServices
 
     internal void Validate()
     {
-        new HierarchyTestValidationService(CwPlatform.ResolveNotNull<IAcadNetFactory>(), _documents,
-            CwPlatform.ResolveNotNull<IDialogStackMessageBox>(), CwPlatform.ResolveNotNull<IOutputLogService>()).Validate();
+        CreateValidationService().Validate();
     }
 }

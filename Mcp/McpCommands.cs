@@ -70,6 +70,10 @@ internal static class McpRuntime
             new McpUgoCatalog(types).Register(tools);
             new McpBlockTools(log).Register(tools);
             new McpStructureTools(context).Register(tools);
+            new McpIfcTools(context).Register(tools);
+            new McpHierarchy3DTools(context).Register(tools);
+            McpDwgDumpTools.Register(tools);
+            new McpHierarchyTestTools(context).Register(tools);
             foreach (var provider in providers)
             {
                 provider.Register(tools, context);

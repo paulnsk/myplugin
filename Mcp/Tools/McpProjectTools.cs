@@ -4,6 +4,8 @@ using System.Linq;
 using Guard;
 using MyPlugin.Mcp.Protocol;
 using Nanosoft.Studio.Solution;
+using Nanosoft.Studio.Utils;
+using Nanosoft.Utils;
 using Newtonsoft.Json.Linq;
 
 namespace MyPlugin.Mcp.Tools;
@@ -26,6 +28,12 @@ internal sealed class McpProjectTools
             new[] { "directory", "projectType" }, Create, changesModel: true);
         tools.Add("project_open", "Open an existing CSW workspace. Close the current workspace first; no implicit replacement.",
             new() { ["path"] = McpSchema.String("Absolute .csw path.") }, new[] { "path" }, Open, changesModel: true);
+        tools.Add("project_close", "Закрыть рабочий набор без окон подтверждения. ВНИМАНИЕ: продукт при закрытии всё равно записывает DWG планов, .sdf и xml — работать только с копией проекта.", new(), Array.Empty<string>(), _ =>
+        {
+            _context.RequireProject();
+            global::Nanosoft.Studio.Studio.Instance.Workspace.CloseNoSave();
+            return new { closed = true };
+        }, changesModel: true);
         tools.Add("project_save", "Save the current workspace and all its project documents.", new(), Array.Empty<string>(), _ =>
         {
             _context.RequireProject();
@@ -85,6 +93,7 @@ internal sealed class McpProjectTools
         _context.Documents.GetCurrentDwg(out var drawing);
         return new
         {
+            product = CwPlatform.ResolveNotNull<IApplicationInformation>().ApplicationType.ToString(),
             projectTypes = studio.PrjTypes.Select(x => new { name = x.Name, title = x.Text }).ToArray(),
             workspacePath = studio.Workspace.IsOpened ? studio.Workspace.Path : null,
             currentDrawing = drawing,
