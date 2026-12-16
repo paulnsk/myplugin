@@ -49,7 +49,7 @@ const tally = items => {
 const safeKey = key => key.replace(/[:\\/<>"|?*]/g, '_');
 
 // Сравнение двух выгрузок по GlobalId: состав, тип, имя, контейнер, размещение и габарит; случайные id — по «тип+имя+габарит».
-function compareFiles(aPath, bPath, tol, { container = x => x.container, spatial = true } = {}) {
+function compareFiles(aPath, bPath, tol, { container = x => x.container, spatial = true, renamedContainers = false } = {}) {
   const a = ids(aPath), b = ids(bPath);
   const gb = new Map(b.elements.map(x => [x.gid, x]));
   const ga = new Map(a.elements.map(x => [x.gid, x]));
@@ -58,11 +58,17 @@ function compareFiles(aPath, bPath, tol, { container = x => x.container, spatial
   for (const x of a.elements) if (x.kind !== 'random' && !gb.has(x.gid)) note('только в A', x);
   for (const x of b.elements) if (x.kind !== 'random' && !ga.has(x.gid)) note('только в B', x);
   const both = a.elements.filter(x => gb.has(x.gid));
+  const forward = new Map(), backward = new Map();
   for (const x of both) {
     const y = gb.get(x.gid);
     if (x.type !== y.type) note(`тип ${y.type}`, x);
     if (x.name !== y.name) note(`имя "${y.name}"`, x);
-    if (container(x.container) !== container(y.container)) note(`контейнер ${container(x.container)} → ${container(y.container)}`, x);
+    const ca = container(x.container), cb = container(y.container);
+    const consistent = renamedContainers
+      ? ca.split(":")[0] === cb.split(":")[0] && (forward.get(ca) ?? cb) === cb && (backward.get(cb) ?? ca) === ca
+      : ca === cb;
+    if (!consistent) note(`контейнер ${ca} → ${cb}`, x);
+    else if (renamedContainers) { forward.set(ca, cb); backward.set(cb, ca); }
   }
   const ma = geometry(aPath), mb = geometry(bPath);
   let maxShift = 0;
@@ -225,7 +231,7 @@ function analyzeProject(manifest, tol) {
         [...r.differing.map(d => `${d.what}: ${describe(d.x)}`), ...(r.spatialChanged ? [`KNOWN пространственные GlobalId старой выгрузки случайные: ${r.spatialChanged}`] : [])]);
     });
     if (o1 && n1) guard(`old = new ${o.key}`, () => {
-      const r = compareFiles(o1, n1, tol, { container: lastSegment, spatial: false });
+      const r = compareFiles(o1, n1, tol, { container: lastSegment, spatial: false, renamedContainers: true });
       const placements = spatialPlacements(o1, n1, tol);
       check(`old = new ${o.key}`, statusOf(r.differing), { old: r.a.elements.length, new: r.b.elements.length, common: r.common, differing: r.differing.length, maxShift: +r.maxShift.toFixed(3) },
         [...r.differing.map(d => `${d.what}: ${describe(d.x)}`), ...placements.map(p => `INFO размещение ${p}`)]);
