@@ -46,7 +46,8 @@ internal sealed class HeatingIdSetup
             .Select(x => (x.Name, configurations.GetConfigurationByProps(x.Id, pipe, 0, 0))).ToArray();
         configurations.Save();
         return new HeatingIdSetup(pipe,
-            Product(typeof(DbRadiator), x => x is DbRadiator { RadiatorType: RadiatorType.Radiator }, "радиатора (DbRadiator)"),
+            // Записей типа Radiator в поставляемых БД нет (только секции и конвекторы): берём секционный, как обычный радиатор.
+            Product(typeof(DbRadiator), x => x is DbRadiator { RadiatorType: RadiatorType.Section }, "секционного радиатора (DbRadiator)"),
             Product(typeof(DbTap), x => x is DbTap { TapType: TapType.ThreeWay }, "трёхходового крана (DbTap)"),
             Product(typeof(DbTap), x => x is DbTap { TapPurpose: TapPurpose.AirDrain }, "крана для спуска воздуха (DbTap)"),
             pair);

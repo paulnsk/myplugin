@@ -43,6 +43,7 @@ internal sealed class HeatingIdObjects
         var id = _factory.CreateObject(net, ugo.IsNull() ? candidates.First() : ugo, wrapper => wrapper.WoElement.Center = center, false);
         var radiator = (Radiator)net.OpenObject(id);
         radiator.DbId = _setup.RadiatorDbId;
+        radiator.SectionCount = 8;
         radiator.TitleName = title;
         radiator.Save();
         CwPlatform.ResolveNotNull<IObjectCreatorNotifier>().InvokeObjectsCreated(new List<IAcadObject> { radiator }, ObjectCreationMode.TechnicalEquipAssigned);
