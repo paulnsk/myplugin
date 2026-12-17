@@ -12,7 +12,7 @@ const path = require('path');
 const { callTool } = require('./mcp-client');
 
 const PRODUCTS = {
-  heating: { application: 'Heating', scenes: ['psa12986_bypass', 'psa12986_radiator'] },
+  heating: { application: 'Heating', scenes: ['psa12986_bypass'] },
   electro: { application: 'Electrica', scenes: ['psa12986_canal'] }
 };
 

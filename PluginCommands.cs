@@ -60,7 +60,7 @@ public class PluginCommands
     [CommandMethod("CW_HIERARCHY_TEST_GENERATE_PSA12816_AUTOTEST", CommandFlags.Session)]
     public void GeneratePsa12816AutoTest() => Run(() => ProductModules.GenerateDemo("PSA12816_AUTOTEST"));
 
-    // PSA-12986: сцена коллизий id, сразу выгрузка IFC в память и окно отчёта. Канал — в Электрике, байпас и радиатор — в Отоплении.
+    // PSA-12986: сцена коллизий id, сразу выгрузка IFC в память и окно отчёта. Канал — в Электрике, байпас — в Отоплении.
     [CommandMethod("CW_HIERARCHY_TEST_GENERATE_PSA12986_CANAL", CommandFlags.Session)]
     public void GeneratePsa12986Canal() => Run(() =>
     {
@@ -70,9 +70,6 @@ public class PluginCommands
 
     [CommandMethod("CW_HIERARCHY_TEST_GENERATE_PSA12986_BYPASS", CommandFlags.Session)]
     public void GeneratePsa12986Bypass() => Run(() => ModelObjectIdCommands.GenerateDemo("psa12986_bypass", "PSA12986_BYPASS"));
-
-    [CommandMethod("CW_HIERARCHY_TEST_GENERATE_PSA12986_RADIATOR", CommandFlags.Session)]
-    public void GeneratePsa12986Radiator() => Run(() => ModelObjectIdCommands.GenerateDemo("psa12986_radiator", "PSA12986_RADIATOR"));
 
     // Отчёт об id объектов модели по открытому проекту: выгрузка IFC в память каждого верхнего узла и его потомков.
     [CommandMethod("CW_IFC_MODEL_OBJECT_IDS", CommandFlags.Session)]
