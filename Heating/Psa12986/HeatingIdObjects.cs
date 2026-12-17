@@ -72,35 +72,43 @@ internal sealed class HeatingIdObjects
         return radiator;
     }
 
-    /// <summary>Труба от правых штуцеров радиатора вправо на length со свободным концом: нить на подающую и обратную систему.</summary>
-    internal TbTrace PipeStub(Radiator radiator, double length)
+    /// <summary>
+    /// Двухтрубная труба Т1/Т2 от правых штуцеров вправо на length со свободным концом. Нити, их id и раскладку двух труб задаёт
+    /// штатная реакция на создание трубы (PipeSettingsPickerCommon.SetDataToTrace) по текущим настройкам прокладки — как у ИИ-инструментов
+    /// продукта (PipeConfigurations.Choose): на время вызова в настройках две нити и высота, потом настройки пользователя возвращаются.
+    /// Замена нитей после создания (CopyThreads) рвала связь нитей с точками подключения штуцеров — удлинители резьбы не строились.
+    /// </summary>
+    internal void PipeStub(Radiator radiator, double length)
     {
-        var net = _nets.NewNet();
-        var node = (Radiator)net.OpenObject(radiator.AcId);
-        node.GetConnectionPoint(ChokeType.Right, out var start, out var cp);
-        // Второй конец свободен (индекс -1), как у отвода в демо ВК.
-        var link = _traces.LinkObjects<TbTrace>(net, node.AcId, node.AcId, start, start + new Point3d(length, 0, 0), cp, -1,
-                       null!, string.Empty, new List<Point3d>())
-                   ?? throw new InvalidOperationException($"Труба от «{radiator.TitleName}» не создана.");
-        var pipe = (TbTrace)_nets.NewNet().OpenObject(link.AcId);
-        pipe.FirstPointHeight = PipeHeight;
-        pipe.LastPointHeight = PipeHeight;
+        var settings = CwPlatform.ResolveNotNull<IPipeSettingsFactory>().GetCurrent();
         var configurations = CwPlatform.ResolveNotNull<IWaterSystemConfigurationService>();
-        pipe.CopyThreads(_setup.Systems.Select(x => (IConfiguratedTraceThreadsProperties)new ConfiguratedTraceThreadsProperties(configurations)
+        var threads = settings.ThreadsProperties.ToArray();
+        var heights = (settings.TraceRouteOptions.FirstPointHeight, settings.TraceRouteOptions.LastPointHeight);
+        try
         {
-            ConfigurationId = x.Configuration.Id
-        }).ToArray());
-        foreach (var (thread, system) in pipe.Threads.Zip(_setup.Systems))
-        {
-            // Публичный путь к internal TbTrace.SetThreadIds (у новой нити ThreadId пуст) — как в демо ВК.
-            thread.SystemPrp = system.Name;
-            thread.SaveMe();
+            settings.ThreadsProperties.Clear();
+            foreach (var system in _setup.Systems)
+            {
+                settings.ThreadsProperties.Add(new ConfiguratedTraceThreadsProperties(configurations) { ConfigurationId = system.Configuration.Id });
+            }
+            settings.TraceRouteOptions.FirstPointHeight = PipeHeight;
+            settings.TraceRouteOptions.LastPointHeight = PipeHeight;
+            var net = _nets.NewNet();
+            var node = (Radiator)net.OpenObject(radiator.AcId);
+            node.GetConnectionPoint(ChokeType.Right, out var start, out var cp);
+            // Второй конец свободен (индекс -1), как у отвода в демо ВК.
+            _ = _traces.LinkObjects<TbTrace>(net, node.AcId, node.AcId, start, start + new Point3d(length, 0, 0), cp, -1, null!, string.Empty, new List<Point3d>())
+                ?? throw new InvalidOperationException($"Труба от «{radiator.TitleName}» не создана.");
         }
-        pipe.UpdateView();
-        pipe.SaveMe();
-        // Штуцера берут систему у нитей трубы (Radiator.UpdateConnection), по ней строятся удлинители.
-        pipe.UpdateConnectedItems();
+        finally
+        {
+            settings.ThreadsProperties.Clear();
+            foreach (var thread in threads)
+            {
+                settings.ThreadsProperties.Add(thread);
+            }
+            (settings.TraceRouteOptions.FirstPointHeight, settings.TraceRouteOptions.LastPointHeight) = heights;
+        }
         ((Radiator)_nets.NewNet().OpenObject(radiator.AcId)).UpdateView();
-        return pipe;
     }
 }

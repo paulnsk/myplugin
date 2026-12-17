@@ -37,7 +37,8 @@ internal sealed class McpHierarchyTestTools
             "Один план, кейсы смены Id контура в «Модели объекта»: что поменять и что произойдёт, написано в Id.",
             HierarchyPsa12707Scene.Create),
         ("psa12986_canal", "CW_HIERARCHY_TEST_GENERATE_PSA12986_CANAL",
-            "PSA-12986, коллизия id: в зоне труба и короб по трассе с одним изломом — у двух прямых отрезков канала один SubId. Отчёт — ifc_id_collisions.",
+            "PSA-12986, коллизия id: в зоне труба и короб по трассе с одним изломом — у двух прямых отрезков канала один SubId. " +
+            "Ждём: у каждого канала второй отрезок — «случайный id». Отчёт — ifc_id_collisions.",
             HierarchyPsa12986Scene.Create)
     };
 
@@ -52,11 +53,17 @@ internal sealed class McpHierarchyTestTools
         ("psa12816_error_loop", "PSA12816_ERROR_LOOP",
             "nanoCAD BIM ВК. Три сети с кольцом: старое здание, зона ввода → этаж здания 2 на территории, кольцо в зоне."),
         ("psa12986_bypass", "PSA12986_BYPASS",
-            "nanoCAD BIM Отопление. PSA-12986, коллизия id: радиатор с байпасом и трёхходовым краном в зоне — отрезок байпаса (счётчик 0) и кран (SubId 0). Отчёт — ifc_id_collisions."),
+            "nanoCAD BIM Отопление. PSA-12986, коллизия id: радиатор с байпасом и трёхходовым краном в зоне — отрезок байпаса (счётчик 0) и кран (SubId 0). " +
+            "Ждём: у владельца «байпас» кран — «случайный id». Отчёт — ifc_id_collisions."),
         ("psa12986_radiator", "PSA12986_RADIATOR",
             "nanoCAD BIM Отопление. PSA-12986, нестабильный id: территория, в двух зонах по радиатору с краном Маевского, между ними труба Т1/Т2; " +
-            "удлинители резьбы без владельца — их id зависит от состава выгрузки. Отчёт — ifc_id_collisions (территория и обе зоны).")
+            "удлинители резьбы без владельца — их id зависит от состава выгрузки. Ждём: части «удлинитель резьбы» с пометками «пустой владелец» и «нестабилен» " +
+            "(в выгрузке территории и зоны разные номера). Подводка крана Маевского — SubId 1 у радиатора, пока без коллизии. Отчёт — ifc_id_collisions (территория и обе зоны).")
     };
+
+    /// <summary>Описание сцены или демо по имени из test_scenes; null — такой нет.</summary>
+    internal static string? SceneDescription(string name) =>
+        Scenes.FirstOrDefault(x => x.Name == name).Description ?? Demos.FirstOrDefault(x => x.Name == name).Description;
 
     private readonly McpCadContext _context;
     private readonly Lazy<HierarchyTestServices> _services = new(() => new HierarchyTestServices());

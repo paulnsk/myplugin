@@ -28,6 +28,10 @@ internal sealed class ModelObjectIdReport
     {
         Exports = exports;
         Objects = objects;
+        // Владелец — объект, от AcId которого строится id; у пустого владельца все части одной группой: у них общий счётчик.
+        Owners = objects.SelectMany(x => x.Parts).GroupBy(x => x.Owner)
+            .Select(g => new IdOwner(g.Key, g.First().OwnerType, g.ToArray()))
+            .OrderBy(x => x.HasProblems ? 0 : 1).ToArray();
     }
 
     internal IReadOnlyList<IdExport> Exports { get; }
@@ -38,6 +42,9 @@ internal sealed class ModelObjectIdReport
     internal IEnumerable<IdPart> Parts => Objects.SelectMany(x => x.Parts);
 
     internal IEnumerable<IdPlanObject> ProblemObjects => Objects.Where(x => x.HasProblems);
+
+    /// <summary>Части по владельцам; сначала владельцы с проблемами.</summary>
+    internal IReadOnlyList<IdOwner> Owners { get; }
 
     /// <summary>Выгрузить каждый узел; без узлов — каждый верхний узел и его прямых потомков, чтобы было что сравнить.</summary>
     internal static ModelObjectIdReport Build(IReadOnlyList<string>? roots)
@@ -118,7 +125,7 @@ internal sealed class ModelObjectIdReport
             ordinals[kind] = ordinals.GetValueOrDefault(kind) + 1;
             var bytes = product.Id.ToByteArray();
             var derived = GlobalId.FromGuid(product.Id) == model.Owner;
-            var part = new IdPart(root, model.GetType().Name, properties, subId, Handle(model.Owner),
+            var part = new IdPart(planObject, root, model.GetType().Name, properties, subId, Handle(model.Owner),
                 model.Owner.IsNull ? "" : net.OpenObject(model.Owner)?.GetType().Name ?? "не открылся",
                 product.Type, product.Id, derived ? BitConverter.ToInt32(bytes, 12) : null, $"{kind}|{ordinals[kind]}");
             if (!derived)
@@ -141,31 +148,33 @@ internal sealed class ModelObjectIdReport
     // Handle DWG в шестнадцатеричном виде, как его показывает nanoCAD.
     internal static string Handle(GlobalId id) => id.IsNull ? "пустой" : id.handle.low.ToString("X");
 
-    /// <summary>Сводка и объекты для ответа MCP и файла отчёта: all — все объекты, иначе только проблемные, не больше limit.</summary>
+    /// <summary>Сводка и части по владельцам для ответа MCP и файла отчёта: all — все владельцы, иначе только проблемные, не больше limit.</summary>
     internal object Describe(bool all, int limit)
     {
         var problems = Parts.Where(x => x.Problems.Count > 0).ToArray();
         return new
         {
             verdict = Verdict(),
-            ok = problems.Length == 0,
+            ok = problems.Length == 0 && Exports.All(x => x.Error == null),
             exports = Exports.Select(x => new { root = x.Root, modelObjects = x.ModelObjects, ifcElements = x.IfcElements, error = x.Error, messages = x.Messages }).ToArray(),
             summary = new
             {
                 parts = Parts.Count(),
                 planObjects = Objects.Count,
-                problemObjects = ProblemObjects.Count(),
+                owners = Owners.Count,
+                problemOwners = Owners.Count(x => x.HasProblems),
                 problemParts = problems.Length,
                 byProblem = problems.SelectMany(x => x.Problems).GroupBy(x => x).Select(g => new { problem = g.Key, parts = g.Count() }).ToArray(),
                 byOwnerType = problems.GroupBy(x => x.OwnerType).Select(g => new { ownerType = g.Key, parts = g.Count() }).ToArray()
             },
-            objects = (all ? Objects : ProblemObjects.Take(limit)).Select(x => new
+            owners = (all ? Owners : Owners.Where(x => x.HasProblems).Take(limit)).Select(x => new
             {
-                handle = Handle(x.AcId), type = x.Type, title = x.Title,
+                owner = x.Owner, ownerType = x.OwnerType, ownerName = x.Name, problem = x.HasProblems,
                 parts = x.Parts.Select(p => new
                 {
-                    export = p.Export, model = p.Model, properties = p.Properties, subId = p.SubId,
-                    owner = p.Owner, ownerType = p.OwnerType, ifcType = p.IfcType, id = p.Id, number = p.Number, problems = p.Problems
+                    plan = new { handle = Handle(p.Plan.AcId), type = p.Plan.Type, title = p.Plan.Title },
+                    export = p.Export, name = p.Name, model = p.Model, properties = p.Properties, subId = p.SubId,
+                    number = p.Number, id = p.Id, ifcType = p.IfcType, problems = p.Problems
                 }).ToArray()
             }).ToArray()
         };
@@ -179,10 +188,62 @@ internal sealed class ModelObjectIdReport
         }
         var problems = Parts.Where(x => x.Problems.Count > 0).ToArray();
         return problems.Length == 0
-            ? $"Коллизий нет: все {Parts.Count()} частей получили id от своего владельца, одинаково во всех выгрузках ({Exports.Count})."
-            : $"Проблемы у {ProblemObjects.Count()} объектов плана ({problems.Length} частей): " +
+            ? $"Проблем нет: все {Parts.Count()} частей получили id от своего владельца, одинаковые во всех выгрузках ({Exports.Count})."
+            : $"Проблемы у {Owners.Count(x => x.HasProblems)} владельцев, частей {problems.Length}: " +
               string.Join(", ", problems.SelectMany(x => x.Problems).GroupBy(x => x).Select(g => $"{g.Key} — {g.Count()}")) + ".";
     }
+
+    // Человеческие названия частей и владельцев; неизвестные — по имени класса.
+    internal static string PartName(string model, string? properties, bool emptyOwner) => properties switch
+    {
+        "TbTraceThreadExProperties" => "отрезок трубы",
+        "ChokeExProperties" => "штуцер радиатора",
+        "MaevskiTapPipeModelObject" => "подводка крана Маевского",
+        "BypassExProperties" => "отрезок трубы байпаса",
+        "BypassTapModelObject" => "трёхходовой кран байпаса",
+        not null when properties.StartsWith("ScsCanalGeomInfo", StringComparison.Ordinal) => "прямой отрезок канала",
+        _ => model switch
+        {
+            "TubeModel" when emptyOwner => "удлинитель резьбы",
+            "TubeModel" => "отрезок трубы",
+            "ElementModel" => "корпус",
+            "TbFixtureElementModel" => "кран",
+            _ => model
+        }
+    };
+
+    internal static string OwnerName(string type) => type switch
+    {
+        "" => "без владельца",
+        "TbTraceThread" => "нить трубопровода",
+        "TbTrace" => "трубопровод",
+        "Choke" => "штуцер",
+        "Radiator" => "радиатор",
+        "HtRadiatorFixtures" => "кран радиатора",
+        "Bypass" => "байпас",
+        "ScsTrace" => "трасса",
+        "ScsTubeCanal" => "канал-труба",
+        "ScsCabelCanal" => "канал-короб",
+        "ScsGutterCanal" => "канал-лоток",
+        _ => type
+    };
+}
+
+/// <summary>Владелец id и его части из всех выгрузок.</summary>
+internal sealed class IdOwner
+{
+    internal IdOwner(string owner, string ownerType, IReadOnlyList<IdPart> parts)
+    {
+        Owner = owner;
+        OwnerType = ownerType;
+        Parts = parts;
+    }
+
+    internal string Owner { get; }
+    internal string OwnerType { get; }
+    internal string Name => ModelObjectIdReport.OwnerName(OwnerType);
+    internal IReadOnlyList<IdPart> Parts { get; }
+    internal bool HasProblems => Parts.Any(x => x.Problems.Count > 0);
 }
 
 internal sealed record IdExport(string Root, int ModelObjects, int IfcElements, string? Error, string[] Messages);
@@ -207,8 +268,10 @@ internal sealed class IdPlanObject
 /// <summary>Объект модели и id его элемента в одной выгрузке. Number — номер в id, если id выведен из владельца.</summary>
 internal sealed class IdPart
 {
-    internal IdPart(string export, string model, string? properties, int? subId, string owner, string ownerType, string ifcType, Guid id, int? number, string key)
+    internal IdPart(IdPlanObject plan, string export, string model, string? properties, int? subId, string owner, string ownerType, string ifcType, Guid id,
+        int? number, string key)
     {
+        Plan = plan;
         Export = export;
         Model = model;
         Properties = properties;
@@ -221,7 +284,9 @@ internal sealed class IdPart
         Key = key;
     }
 
+    internal IdPlanObject Plan { get; }
     internal string Export { get; }
+    internal string Name => ModelObjectIdReport.PartName(Model, Properties, OwnerType.Length == 0);
     internal string Model { get; }
     internal string? Properties { get; }
     internal int? SubId { get; }

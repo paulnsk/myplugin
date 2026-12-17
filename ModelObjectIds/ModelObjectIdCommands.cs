@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using MyPlugin.Mcp.Tools;
 using Newtonsoft.Json;
 
 namespace MyPlugin.ModelObjectIds;
@@ -34,10 +35,10 @@ internal static class ModelObjectIdCommands
         var report = ModelObjectIdReport.Build(null);
         var path = Path.Combine(Path.GetDirectoryName(workspace.Path)!, $"model-object-ids-{DateTime.Now:yyyyMMdd-HHmmss}.json");
         File.WriteAllText(path, JsonConvert.SerializeObject(new { created = DateTime.Now, scenes = new[] { Record(scene, workspace.Path, report) } }, Formatting.Indented));
-        ModelObjectIdWindow.Show(report, scene, path);
+        ModelObjectIdWindow.Show(report, scene, McpHierarchyTestTools.SceneDescription(scene), path);
     }
 
     /// <summary>Запись сцены в файле отчёта; тот же вид id-report.js собирает из ответов MCP.</summary>
     private static object Record(string scene, string project, ModelObjectIdReport report) =>
-        new { scene, project, report = report.Describe(true, int.MaxValue) };
+        new { scene, expected = McpHierarchyTestTools.SceneDescription(scene), project, report = report.Describe(true, int.MaxValue) };
 }
