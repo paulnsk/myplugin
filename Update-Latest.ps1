@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory = $true)][string]$BuildDirectory,
-    [Parameter(Mandatory = $true)][ValidateSet('MyPlugin', 'MyPlugin.Electrica', 'MyPlugin.WaterSupply')][string]$AssemblyName
+    [Parameter(Mandatory = $true)][ValidateSet('MyPlugin', 'MyPlugin.Electrica', 'MyPlugin.WaterSupply', 'MyPlugin.Heating')][string]$AssemblyName
 )
 
 $ErrorActionPreference = 'Stop'

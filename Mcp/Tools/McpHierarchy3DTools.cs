@@ -249,7 +249,7 @@ internal sealed class McpHierarchy3DTools
         }
     }
 
-    private sealed class RecordingObjectsProvider : IAreaObjectsProvider
+    internal sealed class RecordingObjectsProvider : IAreaObjectsProvider
     {
         private readonly IAreaObjectsProvider _inner;
         internal IReadOnlyList<ModelObjectWithPlanObject>? Objects;

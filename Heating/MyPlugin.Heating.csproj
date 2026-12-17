@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net6.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <PlatformTarget>x64</PlatformTarget>
+    <HeatingDirectory>$(BimDirectory)\ProjectStudio\Heating.Nets\AnyCPU\Debug\net6.0-windows</HeatingDirectory>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\MyPlugin.csproj" />
+    <HeatingReference Include="Nanosoft.Heating.Nets;Nanosoft.Heating.DB;Nanosoft.Piping.Common;Nanosoft.PipingDB" />
+    <Reference Include="@(HeatingReference)">
+      <HintPath>$(HeatingDirectory)\%(Identity).dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+</Project>

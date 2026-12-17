@@ -6,7 +6,7 @@
     <PlatformTarget>x64</PlatformTarget>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Remove="Electrica\**\*.cs;WaterSupply\**\*.cs;Tests\**\*.cs" />
+    <Compile Remove="Electrica\**\*.cs;WaterSupply\**\*.cs;Heating\**\*.cs;Tests\**\*.cs" />
     <None Update="Mcp\settings.json;Mcp\Skills\**\SKILL.md;Mcp\Tests\QuickStartPlans\*.dwg" CopyToOutputDirectory="PreserveNewest" />
     <Reference Include="hostdbmgd">
       <HintPath>$(NanoCadDirectory)\bin\hostdbmgd.dll</HintPath>

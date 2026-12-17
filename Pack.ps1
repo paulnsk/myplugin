@@ -23,7 +23,7 @@ if (-not $NoBuild) {
 $core = Join-Path $pluginRoot "bin\$Configuration\net6.0-windows"
 $version = [Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $core 'MyPlugin.dll')).ProductVersion
 if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Invalid plugin version: $version" }
-$modules = foreach ($name in @('Electrica', 'WaterSupply')) {
+$modules = foreach ($name in @('Electrica', 'WaterSupply', 'Heating')) {
     $file = Join-Path $pluginRoot "$name\bin\$Configuration\net6.0-windows\MyPlugin.$name.dll"
     if ([Diagnostics.FileVersionInfo]::GetVersionInfo($file).ProductVersion -ne $version) {
         throw "Plugin module version differs: $file"

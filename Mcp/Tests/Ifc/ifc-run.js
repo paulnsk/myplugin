@@ -97,7 +97,7 @@ class Runner {
     for (const top of roots.roots) {
       // Первым строим модель здесь: первое построение может поменять чертёж (каналы вертикальных участков в Электрике).
       try {
-        manifest.collisions[top.key] = await this.mcp('ifc_id_collisions', { root: top.key, limit: 10 });
+        manifest.collisions[top.key] = await this.mcp('ifc_id_collisions', { roots: [top.key], limit: 10 });
       } catch (e) {
         if (e.busy) throw e;
         manifest.collisions[top.key] = { error: e.message };

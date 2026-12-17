@@ -10,12 +10,18 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MyPlugin.Tests", "Tests\MyP
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MyPlugin.WaterSupply", "WaterSupply\MyPlugin.WaterSupply.csproj", "{D62AC38F-F646-49A0-98FB-E0FD926F80C7}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MyPlugin.Heating", "Heating\MyPlugin.Heating.csproj", "{988D26D8-3525-478D-A8E2-A305E953494D}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
 		Release|Any CPU = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{988D26D8-3525-478D-A8E2-A305E953494D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{988D26D8-3525-478D-A8E2-A305E953494D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{988D26D8-3525-478D-A8E2-A305E953494D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{988D26D8-3525-478D-A8E2-A305E953494D}.Release|Any CPU.Build.0 = Release|Any CPU
 		{D62AC38F-F646-49A0-98FB-E0FD926F80C7}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{D62AC38F-F646-49A0-98FB-E0FD926F80C7}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{D62AC38F-F646-49A0-98FB-E0FD926F80C7}.Release|Any CPU.ActiveCfg = Release|Any CPU

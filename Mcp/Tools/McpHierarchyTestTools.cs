@@ -35,7 +35,10 @@ internal sealed class McpHierarchyTestTools
             HierarchyPsa12722Scene.Create),
         ("psa12707", "CW_HIERARCHY_TEST_GENERATE_PSA12707",
             "Один план, кейсы смены Id контура в «Модели объекта»: что поменять и что произойдёт, написано в Id.",
-            HierarchyPsa12707Scene.Create)
+            HierarchyPsa12707Scene.Create),
+        ("psa12986_canal", "CW_HIERARCHY_TEST_GENERATE_PSA12986_CANAL",
+            "PSA-12986, коллизия id: в зоне труба и короб по трассе с одним изломом — у двух прямых отрезков канала один SubId. Отчёт — ifc_id_collisions.",
+            HierarchyPsa12986Scene.Create)
     };
 
     private static readonly (string Name, string DemoId, string Description)[] Demos =
@@ -47,7 +50,12 @@ internal sealed class McpHierarchyTestTools
         ("psa12661_no_floors", "PSA12661_NO_FLOORS",
             "nanoCAD BIM ВК. Территория без этажей: ввод и четыре прибора на территории, связь разрывами."),
         ("psa12816_error_loop", "PSA12816_ERROR_LOOP",
-            "nanoCAD BIM ВК. Три сети с кольцом: старое здание, зона ввода → этаж здания 2 на территории, кольцо в зоне.")
+            "nanoCAD BIM ВК. Три сети с кольцом: старое здание, зона ввода → этаж здания 2 на территории, кольцо в зоне."),
+        ("psa12986_bypass", "PSA12986_BYPASS",
+            "nanoCAD BIM Отопление. PSA-12986, коллизия id: радиатор с байпасом и трёхходовым краном в зоне — отрезок байпаса (счётчик 0) и кран (SubId 0). Отчёт — ifc_id_collisions."),
+        ("psa12986_radiator", "PSA12986_RADIATOR",
+            "nanoCAD BIM Отопление. PSA-12986, нестабильный id: территория, в двух зонах по радиатору с краном Маевского, между ними труба Т1/Т2; " +
+            "удлинители резьбы без владельца — их id зависит от состава выгрузки. Отчёт — ifc_id_collisions (территория и обе зоны).")
     };
 
     private readonly McpCadContext _context;
@@ -76,7 +84,7 @@ internal sealed class McpHierarchyTestTools
                 })).ToArray()
             }, usesCad: false);
         tools.Add("test_scene_generate", "Создать сцену стенда в НОВОМ или пустом каталоге и оставить проект открытым. Сцены стенда — в Электрике, " +
-                                         "демо psa12661_*/psa12816_* — в nanoCAD BIM ВК. Рабочий набор должен быть закрыт (project_close). " +
+                                         "демо psa12661_*/psa12816_* — в nanoCAD BIM ВК, psa12986_bypass/radiator — в nanoCAD BIM Отопление. Рабочий набор должен быть закрыт (project_close). " +
                                          "Для сцен стенда рядом с .csw пишется паспорт hierarchy-test-scene.json с фактическими Guid контуров и исходными точками объектов; " +
                                          "для демо ВК паспорта нет, в ответе журнал генератора (log) и признак created.",
             new JObject
@@ -144,7 +152,7 @@ internal sealed class McpHierarchyTestTools
                 .Where(x => string.Equals(Path.GetExtension(x.Path), ".dwg", StringComparison.OrdinalIgnoreCase))
                 .Select(x => new { name = x.Text, path = x.Path }).ToArray(),
             scenePath,
-            next = "ifc_hierarchy_roots / ifc_export_hierarchy; test_scene_export3d_all, затем test_scene_validate"
+            next = "ifc_hierarchy_roots / ifc_export_hierarchy / ifc_id_collisions; test_scene_export3d_all, затем test_scene_validate"
         };
     }
 

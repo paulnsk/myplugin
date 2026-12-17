@@ -104,6 +104,9 @@ internal sealed class HierarchyTestServices
     internal void GeneratePsa12707() => GenerateTaskScene("PSA-12707", HierarchyPsa12707Scene.Create(),
         "откройте «Модель объекта»: что поменять и что произойдёт, написано в Id контуров.");
 
+    internal void GeneratePsa12986Canal() => GenerateTaskScene("PSA-12986", HierarchyPsa12986Scene.Create(),
+        "труба и короб по трассе с изломом: у отрезков одного канала совпадает SubId.");
+
     private void GenerateTaskScene(string task, HierarchyTestScene scene, string hint)
     {
         if (CwPlatform.ResolveNotNull<IApplicationInformation>().ApplicationType != ApplicationTypeEnum.Electrica)

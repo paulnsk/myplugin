@@ -12,5 +12,6 @@
     <ProjectReference Include="..\MyPlugin.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\Electrica\MyPlugin.Electrica.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\WaterSupply\MyPlugin.WaterSupply.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\Heating\MyPlugin.Heating.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
 </Project>

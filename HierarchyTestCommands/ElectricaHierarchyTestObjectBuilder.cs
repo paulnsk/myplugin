@@ -28,7 +28,6 @@ public sealed class ElectricaHierarchyTestObjectBuilder
     private int _luminaireIndex;
     private int? _compactLuminaireDbId;
     private readonly Dictionary<double, int> _outlineConfigurationsByDiameter = new();
-    private Type? _outlineCanalType;
 
     public ElectricaHierarchyTestObjectBuilder(
         IWoObjectFactory objectFactory,
@@ -146,63 +145,96 @@ public sealed class ElectricaHierarchyTestObjectBuilder
     {
         ThrowIf.Argument.IsNull(net, nameof(net));
         ThrowIf.Argument.IsNull(vertices, nameof(vertices));
-        _traceType ??= ResolveAssemblyType("Nanosoft.ObjectLib.WireCommon", "Nanosoft.SCS.ScsTrace")
-            ?? throw new InvalidOperationException("Тип ScsTrace не найден.");
-        _outlineCanalType ??= ResolveAssemblyType("Nanosoft.ObjectLib.WireCommon", "Nanosoft.SCS.ScsTubeCanal")
-            ?? throw new InvalidOperationException("Тип ScsTubeCanal не найден.");
         if (!_outlineConfigurationsByDiameter.TryGetValue(diameter, out var configurationId))
         {
-            configurationId = CreateOutlineConfiguration(diameter);
+            configurationId = CreateCanalConfiguration(TubeCanal, $"Рамка тестового контура Ø{diameter:0}", $"Рамки тестовых контуров Ø{diameter:0}",
+                ("ExternalDiameter", diameter), ("InternalDiameter", diameter * 0.9));
             _outlineConfigurationsByDiameter.Add(diameter, configurationId);
         }
 
         var vertexCount = vertices[0].Equals(vertices[vertices.Count - 1]) ? vertices.Count - 1 : vertices.Count;
         for (var i = 0; i < vertexCount; i++)
         {
-            var trace = _objectFactory.CreateConnector(net, _traceType, null!, false) as AcadTrace
-                ?? throw new InvalidOperationException("Трасса по границе контура не создана.");
-            trace.SetVertexPosition(0, vertices[i]);
-            trace.SetVertexPosition(1, vertices[(i + 1) % vertexCount]);
-            var slopeTrace = (ISlopeTrace)trace;
-            slopeTrace.FirstPointHeight = 0;
-            slopeTrace.LastPointHeight = 0;
-            SetOutlineCanal(trace, configurationId);
-            trace.SaveMe();
-            trace.UpdateView();
-            yield return trace;
+            yield return CreateCanalTrace(net, new[] { vertices[i], vertices[(i + 1) % vertexCount] }, 0, TubeCanal, configurationId);
         }
     }
 
-    private int CreateOutlineConfiguration(double diameter)
+    /// <summary>Одна трасса по ломаной с каналом — трубой (box = false) или коробом — из новой записи БД проекта.</summary>
+    internal AcadTrace CreateCanal(IAcadNet net, IReadOnlyList<Point3d> vertices, double height, bool box, string name)
     {
-        var tubeType = ResolveAssemblyType("Nanosoft.ObjectLib.WireCommon.Db",
-            "Nanosoft.ObjectLib.WireCommon.Db.DbWireCanals.TubeCanal.DbFittings.DbScsTubeCanal")
-            ?? throw new InvalidOperationException("Тип изделия трубы не найден.");
-        var configurationType = ResolveAssemblyType("Nanosoft.ObjectLib.WireCommon.Db",
-            "Nanosoft.ObjectLib.WireCommon.Db.DbWireCanals.TubeCanal.DbMountSystem.DbTbMountSystem")
-            ?? throw new InvalidOperationException("Тип конфигурации трубы не найден.");
+        ThrowIf.Argument.IsNull(net, nameof(net));
+        ThrowIf.Argument.IsNull(vertices, nameof(vertices));
+        var kind = box ? CableCanal : TubeCanal;
+        var configurationId = box
+            ? CreateCanalConfiguration(kind, name, name, ("CabelWidth", 100), ("CabelDepth", 60))
+            : CreateCanalConfiguration(kind, name, name, ("ExternalDiameter", 50), ("InternalDiameter", 45));
+        return CreateCanalTrace(net, vertices, height, kind, configurationId);
+    }
+
+    // Канал: тип объекта, изделие и конфигурация в БД, свойство конфигурации со ссылкой на изделие.
+    private sealed record CanalKind(string Canal, string Product, string Configuration, string Link);
+
+    private static readonly CanalKind TubeCanal = new("Nanosoft.SCS.ScsTubeCanal",
+        "Nanosoft.ObjectLib.WireCommon.Db.DbWireCanals.TubeCanal.DbFittings.DbScsTubeCanal",
+        "Nanosoft.ObjectLib.WireCommon.Db.DbWireCanals.TubeCanal.DbMountSystem.DbTbMountSystem", "TubeCanal");
+
+    private static readonly CanalKind CableCanal = new("Nanosoft.SCS.ScsCabelCanal",
+        "Nanosoft.ObjectLib.WireCommon.Db.DbWireCanals.CableCanal.DbSegment.DbScsCabelCanal",
+        "Nanosoft.ObjectLib.WireCommon.Db.DbWireCanals.CableCanal.DbMountSystem.DbCcMountSystem", "CableCanal");
+
+    private AcadTrace CreateCanalTrace(IAcadNet net, IReadOnlyList<Point3d> vertices, double height, CanalKind kind, int configurationId)
+    {
+        _traceType ??= ResolveAssemblyType("Nanosoft.ObjectLib.WireCommon", "Nanosoft.SCS.ScsTrace")
+            ?? throw new InvalidOperationException("Тип ScsTrace не найден.");
+        var trace = _objectFactory.CreateConnector(net, _traceType, null!, false) as AcadTrace
+            ?? throw new InvalidOperationException("Трасса канала не создана.");
+        trace.SetVertexPosition(0, vertices[0]);
+        trace.SetVertexPosition(1, vertices[^1]);
+        for (var i = 1; i < vertices.Count - 1; i++)
+        {
+            trace.AddVertex(i, vertices[i]);
+        }
+        var slopeTrace = (ISlopeTrace)trace;
+        slopeTrace.FirstPointHeight = height;
+        slopeTrace.LastPointHeight = height;
+        SetCanal(trace, kind, configurationId);
+        trace.SaveMe();
+        trace.UpdateView();
+        return trace;
+    }
+
+    private int CreateCanalConfiguration(CanalKind kind, string productName, string configurationName, params (string Property, double Value)[] sizes)
+    {
+        var productType = ResolveAssemblyType("Nanosoft.ObjectLib.WireCommon.Db", kind.Product)
+            ?? throw new InvalidOperationException($"Тип изделия {kind.Product} не найден.");
+        var configurationType = ResolveAssemblyType("Nanosoft.ObjectLib.WireCommon.Db", kind.Configuration)
+            ?? throw new InvalidOperationException($"Тип конфигурации {kind.Configuration} не найден.");
 
         // Отдельные записи в БД нового тестового проекта; существующие изделия не меняем.
-        var tubeRecord = _databaseProxyComponent.GetDb(tubeType).GetDataTypedSource(tubeType).AddNewDataObject();
-        var tube = (IDbObject)tubeRecord.Object;
-        tube.DbName = $"Рамка тестового контура Ø{diameter:0}";
-        tubeType.GetProperty("ExternalDiameter")!.SetValue(tube, diameter);
-        tubeType.GetProperty("InternalDiameter")!.SetValue(tube, diameter * 0.9);
-        tubeRecord.SaveObject(tube, true);
+        var productRecord = _databaseProxyComponent.GetDb(productType).GetDataTypedSource(productType).AddNewDataObject();
+        var product = (IDbObject)productRecord.Object;
+        product.DbName = productName;
+        foreach (var (property, value) in sizes)
+        {
+            productType.GetProperty(property)!.SetValue(product, value);
+        }
+        productRecord.SaveObject(product, true);
 
         var configurationRecord = _databaseProxyComponent.GetDb(configurationType).GetDataTypedSource(configurationType).AddNewDataObject();
         var configuration = (IDbObject)configurationRecord.Object;
-        configuration.DbName = $"Рамки тестовых контуров Ø{diameter:0}";
-        configurationType.GetProperty("TubeCanal")!.SetValue(configuration, tube);
+        configuration.DbName = configurationName;
+        configurationType.GetProperty(kind.Link)!.SetValue(configuration, product);
         configurationRecord.SaveObject(configuration, true);
         return configurationRecord.Id;
     }
 
     //based on CanalOptions.AddNewCanalToTrace / SetDataToTrace: только назначение канала, без изменения общих настроек.
-    private void SetOutlineCanal(AcadTrace trace, int configurationId)
+    private void SetCanal(AcadTrace trace, CanalKind kind, int configurationId)
     {
-        var canal = trace.Net.ObjectFactory.CreateDo(_outlineCanalType!, trace.AcId.paperId) as AcadData
-            ?? throw new InvalidOperationException("Канал рамки не создан.");
+        var canalType = ResolveAssemblyType("Nanosoft.ObjectLib.WireCommon", kind.Canal)
+            ?? throw new InvalidOperationException($"Тип {kind.Canal} не найден.");
+        var canal = trace.Net.ObjectFactory.CreateDo(canalType, trace.AcId.paperId) as AcadData
+            ?? throw new InvalidOperationException("Канал трассы не создан.");
         var previousCanal = _traceType!.GetProperty("Canal")!.GetValue(trace) as IAcadObject;
         previousCanal?.Delete();
         ((IDbIdProvider)canal).DbId = configurationId;

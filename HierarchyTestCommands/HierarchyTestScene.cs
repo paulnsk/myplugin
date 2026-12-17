@@ -8,6 +8,7 @@ internal sealed class HierarchyTestScene
 {
     public List<HierarchyTestContour> Contours { get; } = new();
     public List<HierarchyTestPattern> Patterns { get; } = new();
+    public List<HierarchyTestCanal> Canals { get; } = new();
     public List<HierarchyTestObject> Objects { get; } = new();
 
     internal static HierarchyTestScene Create()
@@ -337,6 +338,16 @@ internal sealed class HierarchyTestPattern
     public double Cell;
     public double LightHeight = 3000;
     public bool CompactLuminaire;
+}
+
+// Трасса по ломаной с каналом: трубой или коробом.
+internal sealed class HierarchyTestCanal
+{
+    public string ContourKey = "";
+    public string Name = "";
+    public bool Box;
+    public double Height;
+    public double[][] Points = Array.Empty<double[]>();
 }
 
 internal sealed class HierarchyTestObject

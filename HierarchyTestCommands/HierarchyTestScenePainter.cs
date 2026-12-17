@@ -93,6 +93,16 @@ public sealed class HierarchyTestScenePainter
             {
                 DrawPattern(net, scene, pattern);
             }
+            foreach (var canal in scene.Canals.Where(x => scene.Contours.Single(c => c.Key == x.ContourKey).Plan == plan))
+            {
+                var trace = _objects.CreateCanal(net, canal.Points.Select(p => new Point3d(p[0], p[1], 0)).ToArray(), canal.Height, canal.Box, canal.Name);
+                Contours.Text(canal.Points[0][0], canal.Points[0][1] - 1000, 500, new[] { canal.Name });
+                scene.Objects.Add(new HierarchyTestObject
+                {
+                    Id = trace.AcId.ToGuid(), ContourKey = canal.ContourKey, Kind = "Trace", Name = canal.Name, Height = canal.Height,
+                    Points = trace.GetVertices().Select(p => new[] { p.X, p.Y, 0d }).ToArray()
+                });
+            }
         }
         finally
         {

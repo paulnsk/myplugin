@@ -203,10 +203,13 @@ function analyzeProject(manifest, tol) {
   const tops = (manifest.roots || []).map(r => r.key);
   for (const key of tops) {
     const c = (manifest.collisions || {})[key];
-    if (c && !c.error) {
-      const kinds = (c.collisionsByOwnerType || []).map(x => x.ownerType);
-      check(`коллизии id ${key}`, !c.collidedIds ? 'PASS' : kinds.every(k => /Canal/.test(k)) ? 'KNOWN' : 'FAIL',
-        { objects: c.objects, owners: c.owners, collidedIds: c.collidedIds }, (c.collisionsByOwnerType || []).map(x => `${x.ownerType}: групп ${x.groups}, id ${x.collided}`));
+    if (c && !c.error && !c.summary) check(`коллизии id ${key}`, 'INFO', {}, ['ответ ifc_id_collisions до 17.12 (расчёт без выгрузки IFC) — не проверяется']);
+    else if (c && !c.error) {
+      // Ответ ifc_id_collisions по настоящей выгрузке IFC: части с проблемными id по типу владельца.
+      const byOwner = c.summary.byOwnerType;
+      check(`коллизии id ${key}`, !c.summary.problemParts ? 'PASS' : byOwner.every(x => /Canal/.test(x.ownerType)) ? 'KNOWN' : 'FAIL',
+        { parts: c.summary.parts, planObjects: c.summary.planObjects, problemParts: c.summary.problemParts },
+        [c.verdict, ...byOwner.map(x => `${x.ownerType}: частей ${x.parts}`)]);
     } else if (c) check(`коллизии id ${key}`, 'FAIL', {}, [c.error]);
 
     const n1 = ifcOf('new', key, 1), n2 = ifcOf('new', key, 2);

@@ -7,8 +7,9 @@ using System.Runtime.Loader;
 using Nanosoft.Studio.Utils;
 using Nanosoft.Utils;
 
-// Модуль ВК использует внутренние описания сцен стенда иерархии.
+// Модули ВК и Отопления используют внутренние описания сцен стенда иерархии.
 [assembly: InternalsVisibleTo("MyPlugin.WaterSupply")]
+[assembly: InternalsVisibleTo("MyPlugin.Heating")]
 
 namespace MyPlugin;
 
@@ -40,13 +41,13 @@ internal static class ProductModules
     internal static void GenerateDemo(string demoId, string? directory = null, Action<string>? log = null)
     {
         var assembly = Load()
-            ?? throw new InvalidOperationException("Для текущего продукта нет модуля MyPlugin с демо-проектами. Демо PSA-12661 создаётся в nanoCAD BIM ВК.");
+            ?? throw new InvalidOperationException($"Для текущего продукта нет модуля MyPlugin с демо-проектами, а демо {demoId} — продуктовое (см. test_scenes или README).");
         var generators = assembly.GetExportedTypes()
             .Where(x => !x.IsAbstract && typeof(IProductDemoGenerator).IsAssignableFrom(x))
             .Select(x => (IProductDemoGenerator)Activator.CreateInstance(x)!).ToArray();
         if (!generators.Any(x => x.Generate(demoId, directory, log)))
         {
-            throw new InvalidOperationException($"Модуль {assembly.GetName().Name} не умеет строить демо {demoId}. Демо PSA-12661 создаётся в nanoCAD BIM ВК.");
+            throw new InvalidOperationException($"Модуль {assembly.GetName().Name} не умеет строить демо {demoId}: оно для другого продукта (см. test_scenes или README).");
         }
     }
 }

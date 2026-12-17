@@ -9,6 +9,7 @@ using System.Windows.Threading;
 using Evos.Api.Model.Output;
 using Guard;
 using MyPlugin.Mcp.Protocol;
+using MyPlugin.ModelObjectIds;
 using Nanosoft.Acad.BuildingModel;
 using Nanosoft.Acad.Net;
 using Nanosoft.CAE.GUI;
@@ -61,59 +62,23 @@ internal sealed class McpIfcTools
                 ["path"] = McpSchema.String("Полный путь .ifc."),
                 ["building"] = McpSchema.String("Номер здания или его название из окна выбора (например «Здание 2»). По умолчанию единственное или первое здание с этажами.")
             }, new[] { "path" }, ExportBuildings);
-        tools.Add("ifc_id_collisions", "Объекты модели узла иерархии и их id по схеме IfcObjectFactory (SubId, иначе счётчик на владельца с 0): " +
-                                       "сводка по классам и группы владельцев, где id совпадают (там IFC ставит случайный id).",
+        tools.Add("ifc_id_collisions", "Id объектов модели по настоящей выгрузке IFC в память (команда «IFC», узел целиком): у каждой части (объекта модели) — " +
+                                       "владелец, SubId, GlobalId элемента IFC и номер в нём. Проблемы: «случайный id» (номер повторился, IFC подставил Guid.NewGuid()), " +
+                                       "«пустой владелец», «дубль id», «нестабилен» (та же часть в другом узле получила другой id). То же, что окно команды CW_IFC_MODEL_OBJECT_IDS.",
             new JObject
             {
-                ["root"] = McpSchema.String("Ключ узла из ifc_hierarchy_roots; можно опустить, если корень один."),
-                ["limit"] = McpSchema.Integer("Сколько групп с коллизиями вернуть, по умолчанию 30.")
+                ["roots"] = McpSchema.Array(McpSchema.String("Ключ узла из ifc_hierarchy_roots; без roots — каждый верхний узел и его прямые потомки.")),
+                ["all"] = McpSchema.Boolean("Вернуть все объекты плана с частями, а не только проблемные (для отчёта id-report.js)."),
+                ["limit"] = McpSchema.Integer("Сколько проблемных объектов плана вернуть, по умолчанию 30.")
             }, Array.Empty<string>(), Collisions);
     }
 
+    // Узлы не заданы — каждый верхний узел и его прямые потомки: части, попавшие в несколько выгрузок, сверяются.
     private object Collisions(JObject args)
     {
-        var (model, diagnostics) = BuildHierarchy();
-        var root = FindRoot(model, args.Value<string>("root"), out var error) ?? throw new ArgumentException(error);
-        var result = CwPlatform.ResolveNotNull<IAreaObjectsProvider>().GetAllObjectsFromArea(model, root, BuildingModelContext.Default);
-        diagnostics.AddRange(result.Diagnostics);
-        var objects = result.Value ?? Array.Empty<ModelObjectWithPlanObject>();
-        var items = objects.Select(x => new
-        {
-            Owner = x.ModelObject.Owner.ToGuid(),
-            Plan = x.PlanObject,
-            Model = x.ModelObject.GetType().Name,
-            Properties = x.ModelObject.PropertiesObject?.GetType().Name ?? "null",
-            SubId = (x.ModelObject.PropertiesObject as IBuildingModelObjectSubId)?.SubId
-        }).ToArray();
-        var groups = items.GroupBy(x => x.Owner).Select(g =>
-        {
-            var counted = g.Count(x => x.SubId == null);
-            var ids = g.Where(x => x.SubId != null).Select(x => x.SubId!.Value).Concat(Enumerable.Range(0, counted)).ToArray();
-            return new { Owner = g.Key, Items = g.ToArray(), Collided = ids.Length - ids.Distinct().Count() };
-        }).Where(x => x.Collided > 0).OrderByDescending(x => x.Collided).ToArray();
-        return new
-        {
-            root = Key(root),
-            succeeded = result.Succeeded,
-            objects = items.Length,
-            owners = items.Select(x => x.Owner).Distinct().Count(),
-            byClass = items.GroupBy(x => $"{x.Model} / {x.Properties} / {(x.SubId == null ? "счётчик" : "SubId")}")
-                .Select(g => new { kind = g.Key, count = g.Count() }).OrderByDescending(x => x.count).ToArray(),
-            collidedIds = groups.Sum(x => x.Collided),
-            collisionGroups = groups.Length,
-            collisionsByOwnerType = groups.GroupBy(x => x.Items[0].Plan.GetType().Name)
-                .Select(g => new { ownerType = g.Key, groups = g.Count(), collided = g.Sum(x => x.Collided) }).ToArray(),
-            samples = groups.Take(Math.Clamp(args.Value<int?>("limit") ?? 30, 1, 500)).Select(x => new
-            {
-                owner = x.Owner.ToString(),
-                ownerType = x.Items[0].Plan.GetType().FullName,
-                ownerTitle = x.Items[0].Plan.TitleName,
-                collided = x.Collided,
-                items = x.Items.GroupBy(i => $"{i.Model} / {i.Properties} / SubId={i.SubId?.ToString() ?? "счётчик"}")
-                    .Select(i => new { kind = i.Key, count = i.Count() }).ToArray()
-            }).ToArray(),
-            diagnostics = diagnostics.Select(x => new { level = x.Level.ToString(), message = x.Message }).ToArray()
-        };
+        _context.RequireProject();
+        var roots = args["roots"]?.Values<string>().Select(x => x!).ToArray();
+        return ModelObjectIdReport.Build(roots).Describe(args.Value<bool?>("all") ?? false, Math.Clamp(args.Value<int?>("limit") ?? 30, 1, 500));
     }
 
     private (AreaHierarchyModel Model, List<OperationOutputEntry> Diagnostics) BuildHierarchy()
@@ -156,29 +121,8 @@ internal sealed class McpIfcTools
     {
         _context.RequireProject();
         var path = PreparePath(args);
-        var rootKey = args.Value<string>("root");
-        var command = CwPlatform.ResolveNotNull<IGenerateIfcByHierarchyToStreamCommand>();
-        var selection = new WholeNodeSelection(rootKey);
-        var reporter = Recorder.Create<IAreaHierarchyDiagnosticsReporter>();
-        var messageBox = Recorder.Create<IMessageBox>();
-        var dialogMessageBox = Recorder.Create<IDialogStackMessageBox>();
-        var replacements = new Dictionary<string, object>
-        {
-            ["_selectionService"] = selection,
-            ["_diagnosticsReporter"] = reporter,
-            ["_messageBox"] = messageBox
-        };
-        // Поле есть только в свежих сборках продукта; в старых сообщение «нет объектов» идёт через _messageBox.
-        if (TryFindField(command.GetType(), "_dialogStackMessageBox") != null)
-        {
-            replacements["_dialogStackMessageBox"] = dialogMessageBox;
-        }
-        var bytes = WithFields(command, replacements, () => command.GenerateIfcToStream(new Options(path)));
-        if (selection.Error != null)
-        {
-            throw new ArgumentException(selection.Error);
-        }
-        return Result(path, bytes, selection.Selected, null, reporter, messageBox, dialogMessageBox);
+        var export = HierarchyExport.Run(args.Value<string>("root"), path);
+        return Result(path, export.Bytes, export.Root, null, export.Reporter, export.Messages);
     }
 
     private object ExportBuildings(JObject args)
@@ -271,7 +215,7 @@ internal sealed class McpIfcTools
     }
 
     // ConstantList тянет LINQ из StructLinq, на которую у плагина нет ссылки.
-    private static IEnumerable<AreaHierarchyNode> Nodes(ConstantList<AreaHierarchyNode> nodes)
+    internal static IEnumerable<AreaHierarchyNode> Nodes(ConstantList<AreaHierarchyNode> nodes)
     {
         foreach (var node in nodes)
         {
@@ -287,6 +231,51 @@ internal sealed class McpIfcTools
         FloorNode x => $"Floor:{x.Id.BuildingId}/{x.Id.Number}",
         _ => throw new InvalidOperationException("Неизвестный тип узла: " + node.GetType().FullName)
     };
+
+    /// <summary>Выгрузка IFC по иерархии в память: узел целиком, окна перехвачены.
+    /// intercept может подменить ещё поля команды (получает команду и словарь подмен).</summary>
+    internal sealed class HierarchyExport
+    {
+        private HierarchyExport(byte[]? bytes, string? root, Recorder reporter, Recorder[] messages)
+        {
+            Bytes = bytes;
+            Root = root;
+            Reporter = reporter;
+            Messages = messages;
+        }
+
+        internal byte[]? Bytes { get; }
+        internal string? Root { get; }
+        internal Recorder Reporter { get; }
+        internal Recorder[] Messages { get; }
+
+        internal static HierarchyExport Run(string? rootKey, string fileName, Action<object, Dictionary<string, object>>? intercept = null)
+        {
+            var command = CwPlatform.ResolveNotNull<IGenerateIfcByHierarchyToStreamCommand>();
+            var selection = new WholeNodeSelection(rootKey);
+            var reporter = Recorder.Create<IAreaHierarchyDiagnosticsReporter>();
+            var messageBox = Recorder.Create<IMessageBox>();
+            var dialogMessageBox = Recorder.Create<IDialogStackMessageBox>();
+            var replacements = new Dictionary<string, object>
+            {
+                ["_selectionService"] = selection,
+                ["_diagnosticsReporter"] = reporter,
+                ["_messageBox"] = messageBox
+            };
+            // Поле есть только в свежих сборках продукта; в старых сообщение «нет объектов» идёт через _messageBox.
+            if (TryFindField(command.GetType(), "_dialogStackMessageBox") != null)
+            {
+                replacements["_dialogStackMessageBox"] = dialogMessageBox;
+            }
+            intercept?.Invoke(command, replacements);
+            var bytes = WithFields(command, replacements, () => command.GenerateIfcToStream(new Options(fileName)));
+            if (selection.Error != null)
+            {
+                throw new ArgumentException(selection.Error);
+            }
+            return new HierarchyExport(bytes, selection.Selected, reporter, new[] { messageBox, dialogMessageBox });
+        }
+    }
 
     private sealed class Options : IIfcGeneratorUserOptionsQuery
     {
@@ -420,6 +409,38 @@ internal sealed class McpIfcTools
             {
                 Error = "Автовыбор в окне выбора здания не удался: " + exception;
                 form.DialogResult = false;
+            }
+        }
+    }
+
+    /// <summary>Пропускает вызовы к настоящему объекту и запоминает аргументы каждого вызова.</summary>
+    internal class CallRecorder : DispatchProxy
+    {
+        private object _inner = null!;
+        internal readonly List<object?[]> Calls = new();
+
+        // Интерфейс может быть internal в сборке продукта: DispatchProxy это допускает, но тип можно передать только рефлексией.
+        internal static CallRecorder Create(Type interfaceType, object inner)
+        {
+            var create = typeof(DispatchProxy).GetMethods(BindingFlags.Public | BindingFlags.Static)
+                .Single(x => x.Name == nameof(Create) && x.IsGenericMethodDefinition);
+            var proxy = (CallRecorder)create.MakeGenericMethod(interfaceType, typeof(CallRecorder)).Invoke(null, null)!;
+            proxy._inner = inner;
+            return proxy;
+        }
+
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
+        {
+            ThrowIf.Argument.IsNull(targetMethod, nameof(targetMethod));
+            Calls.Add(args ?? Array.Empty<object?>());
+            try
+            {
+                return targetMethod.Invoke(_inner, args);
+            }
+            catch (TargetInvocationException exception) when (exception.InnerException != null)
+            {
+                ExceptionDispatchInfo.Capture(exception.InnerException).Throw();
+                throw;
             }
         }
     }
