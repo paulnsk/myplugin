@@ -22,7 +22,8 @@ foreach ($file in $files) {
 }
 
 function Get-IfcObjects([string]$file) {
-    $objects = @{}
+    # @{} не различает регистр, а в GlobalId он значим.
+    $objects = New-Object System.Collections.Hashtable
     Select-String -LiteralPath $file -Pattern "^#\d+=\s*(IFC\w+)\('([^']{22})',[^,]*,'?([^',]*)" | ForEach-Object {
         $groups = $_.Matches[0].Groups
         $type = $groups[1].Value
