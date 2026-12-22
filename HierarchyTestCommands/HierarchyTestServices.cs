@@ -30,7 +30,7 @@ internal sealed class HierarchyTestServices
     internal HierarchyTestServices()
     {
         _documents = CwPlatform.ResolveNotNull<ICwCadDocService>();
-        _projects = new HierarchyTestProjectService(CwPlatform.ResolveNotNull<IAcadNetFactory>(), CwPlatform.ResolveNotNull<IEngProjectService>());
+        _projects = new HierarchyTestProjectService(CwPlatform.ResolveNotNull<IAcadNetFactory>(), CwPlatform.ResolveNotNull<IEngProjectService>(), _documents);
         var factory = CwPlatform.ResolveNotNull<IWoObjectFactory>();
         var types = CwPlatform.ResolveNotNull<IUgoTypes>();
         var ugo = CwPlatform.ResolveNotNull<IUgoBaseComponent>();
@@ -59,7 +59,7 @@ internal sealed class HierarchyTestServices
         {
             throw new InvalidOperationException("Демонстрация поворотов создаётся в Электрике.");
         }
-        var net = _projects.Create();
+        var net = _projects.Create("ROTATIONS");
         if (net == null) { return; }
         _objects.ResetForProject();
         var scene = HierarchyRotationScene.Create();
@@ -72,7 +72,7 @@ internal sealed class HierarchyTestServices
         _painter.Draw(thirdPlan, scene, "План 3");
         _documents.ZoomAll();
         _projects.ActivatePlan("План 1");
-        global::Nanosoft.Studio.Studio.Instance.Workspace.SaveAll();
+        _projects.SaveAll();
         CwPlatform.ResolveNotNull<IAcadHighlightManager>().AcadConsolePrint(
             "\nПлан 1: ромашка. План 2: закрученная башня. План 3: Академпарк с переходом. Выгрузка — штатной командой 3D по иерархии.");
     }
@@ -83,7 +83,7 @@ internal sealed class HierarchyTestServices
         {
             throw new InvalidOperationException("Базовый пример иерархии создаётся в Электрике.");
         }
-        var net = _projects.Create();
+        var net = _projects.Create("BASIC");
         if (net == null) { return; }
         _objects.ResetForProject();
         var scene = HierarchyBasicScene.Create();
@@ -93,32 +93,32 @@ internal sealed class HierarchyTestServices
         _painter.Draw(secondPlan, scene, "План 2");
         _documents.ZoomAll();
         _projects.ActivatePlan("План 1");
-        global::Nanosoft.Studio.Studio.Instance.Workspace.SaveAll();
+        _projects.SaveAll();
         CwPlatform.ResolveNotNull<IAcadHighlightManager>().AcadConsolePrint(
             "\nПлан 1: территория, зона и её отдельная копия. План 2: копия зоны с отметкой +5 м. Выгрузка — штатной командой 3D по иерархии.");
     }
 
-    internal void GeneratePsa12722() => GenerateTaskScene("PSA-12722", HierarchyPsa12722Scene.Create(),
+    internal void GeneratePsa12722() => GenerateTaskScene("PSA-12722", "PSA12722", HierarchyPsa12722Scene.Create(),
         "кейсы рядами, над каждым — что проверять. Выгрузка — штатной командой 3D по иерархии.");
 
-    internal void GeneratePsa12707() => GenerateTaskScene("PSA-12707", HierarchyPsa12707Scene.Create(),
+    internal void GeneratePsa12707() => GenerateTaskScene("PSA-12707", "PSA12707", HierarchyPsa12707Scene.Create(),
         "откройте «Модель объекта»: что поменять и что произойдёт, написано в Id контуров.");
 
-    internal void GeneratePsa12986Canal() => GenerateTaskScene("PSA-12986", HierarchyPsa12986Scene.Create(),
+    internal void GeneratePsa12986Canal() => GenerateTaskScene("PSA-12986", "PSA12986_CANAL", HierarchyPsa12986Scene.Create(),
         "труба и короб по трассе с изломом: у отрезков одного канала совпадает SubId.");
 
-    private void GenerateTaskScene(string task, HierarchyTestScene scene, string hint)
+    private void GenerateTaskScene(string task, string command, HierarchyTestScene scene, string hint)
     {
         if (CwPlatform.ResolveNotNull<IApplicationInformation>().ApplicationType != ApplicationTypeEnum.Electrica)
         {
             throw new InvalidOperationException($"Пример {task} создаётся в Электрике.");
         }
-        var net = _projects.Create();
+        var net = _projects.Create(command);
         if (net == null) { return; }
         _objects.ResetForProject();
         _painter.Draw(net, scene, "План 1");
         _documents.ZoomAll();
-        global::Nanosoft.Studio.Studio.Instance.Workspace.SaveAll();
+        _projects.SaveAll();
         CwPlatform.ResolveNotNull<IAcadHighlightManager>().AcadConsolePrint($"\n{task}: {hint}");
     }
 
@@ -131,7 +131,7 @@ internal sealed class HierarchyTestServices
         {
             throw new InvalidOperationException("Тестовые сцены иерархии создаются в Электрике.");
         }
-        var net = _projects.Create(ProjectTypes.Electrica, Path.GetDirectoryName(directory)!, Path.GetFileName(directory))
+        var net = _projects.Create(ProjectTypes.Electrica, directory, Path.GetFileName(directory))
             ?? throw new InvalidOperationException("Прежний рабочий набор не закрыт.");
         _objects.ResetForProject();
         var plans = scene.Contours.Select(x => x.Plan).Prepend(HierarchyTestConstants.FirstPlanName).Distinct().ToArray();
@@ -146,7 +146,7 @@ internal sealed class HierarchyTestServices
         }
         _projects.ActivatePlan(HierarchyTestConstants.FirstPlanName);
         var workspace = global::Nanosoft.Studio.Studio.Instance.Workspace;
-        workspace.SaveAll();
+        _projects.SaveAll();
         var descriptionPath = Path.Combine(Path.GetDirectoryName(workspace.Path)!, "hierarchy-test-scene.json");
         File.WriteAllText(descriptionPath, JsonConvert.SerializeObject(scene, Formatting.Indented));
         return descriptionPath;

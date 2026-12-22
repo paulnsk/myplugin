@@ -8,7 +8,8 @@ using Newtonsoft.Json;
 namespace MyPlugin.ModelObjectIds;
 
 /// <summary>
-/// Команды PSA-12986: сцена → выгрузка IFC в память → окно отчёта и JSON рядом с проектом
+/// Команды PSA-12986: сцена → выгрузка IFC в память → окно отчёта и JSON в соседней с проектом папке «&lt;папка проекта&gt;-report»,
+/// чтобы папку проекта можно было отдать как есть
 /// (по нему Mcp\Tests\Ifc\id-report.js строит HTML и сравнение было/стало).
 /// </summary>
 internal static class ModelObjectIdCommands
@@ -33,7 +34,8 @@ internal static class ModelObjectIdCommands
             throw new InvalidOperationException("Откройте проект с контурами иерархии.");
         }
         var report = ModelObjectIdReport.Build(null);
-        var path = Path.Combine(Path.GetDirectoryName(workspace.Path)!, $"model-object-ids-{DateTime.Now:yyyyMMdd-HHmmss}.json");
+        var directory = Directory.CreateDirectory(Path.GetDirectoryName(workspace.Path)! + "-report").FullName;
+        var path = Path.Combine(directory, $"model-object-ids-{DateTime.Now:yyyyMMdd-HHmmss}.json");
         File.WriteAllText(path, JsonConvert.SerializeObject(new { created = DateTime.Now, scenes = new[] { Record(scene, workspace.Path, report) } }, Formatting.Indented));
         ModelObjectIdWindow.Show(report, scene, McpHierarchyTestTools.SceneDescription(scene), path);
     }

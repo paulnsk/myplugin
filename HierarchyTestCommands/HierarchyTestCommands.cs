@@ -42,7 +42,7 @@ public class CwHierarchy3DTestGenerateCommand : ICadCommand
 
     public void Invoke()
     {
-        var net = _projects.Create();
+        var net = _projects.Create(Name["CW_HIERARCHY_TEST_GENERATE_".Length..]);
         if (net == null)
         {
             return;
@@ -57,7 +57,7 @@ public class CwHierarchy3DTestGenerateCommand : ICadCommand
         _projects.ActivatePlan("План 1");
         _documents.ZoomAll();
         var workspace = global::Nanosoft.Studio.Studio.Instance.Workspace;
-        workspace.SaveAll();
+        _projects.SaveAll();
         var descriptionPath = Path.Combine(Path.GetDirectoryName(workspace.Path)!, "hierarchy-test-scene.json");
         File.WriteAllText(descriptionPath, JsonConvert.SerializeObject(scene, Formatting.Indented));
         _highlightManager.AcadConsolePrint(

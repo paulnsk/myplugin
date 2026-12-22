@@ -28,9 +28,8 @@ namespace MyPlugin.WaterSupply.Psa12661;
 /// </summary>
 public sealed class WaterSupplyDemoGenerator : IProductDemoGenerator
 {
-    internal const string RootDirectory = @"C:\test\WsPsa12661";
     private const string Psa12816AutoTest = "PSA12816_AUTOTEST";
-    // Имя папки и проекта — как у соседних автотестов в UnitTestBox\AutoTestSamples\WaterSupply.
+    // Имя проекта — как у соседних автотестов в UnitTestBox\AutoTestSamples\WaterSupply.
     private const string Psa12816AutoTestProjectName = "PSA-12816 Вводы вне этажей";
 
     public bool Generate(string demoId, string? directory, Action<string>? log)
@@ -74,13 +73,13 @@ public sealed class WaterSupplyDemoGenerator : IProductDemoGenerator
 
     private static void Run(string demoId, string? directory, Action<WaterSupplyPsa12661Scenes> build, Action<string> log)
     {
-        var projects = new HierarchyTestProjectService(CwPlatform.ResolveNotNull<IAcadNetFactory>(), CwPlatform.ResolveNotNull<IEngProjectService>());
+        var projects = new HierarchyTestProjectService(CwPlatform.ResolveNotNull<IAcadNetFactory>(), CwPlatform.ResolveNotNull<IEngProjectService>(), CwPlatform.ResolveNotNull<ICwCadDocService>());
         IAcadNet? net;
         using (var closer = new WaterSupplySettingsWindowCloser())
         {
             net = directory == null
-                ? projects.Create(ProjectTypes.WaterSupply, RootDirectory, demoId == Psa12816AutoTest ? Psa12816AutoTestProjectName : null)
-                : projects.Create(ProjectTypes.WaterSupply, Path.GetDirectoryName(directory)!, Path.GetFileName(directory));
+                ? projects.Create(ProjectTypes.WaterSupply, HierarchyTestProjectService.CommandDirectory(demoId), demoId == Psa12816AutoTest ? Psa12816AutoTestProjectName : demoId)
+                : projects.Create(ProjectTypes.WaterSupply, directory, Path.GetFileName(directory));
             if (closer.Closed)
             {
                 log($"{demoId}: окно настроек, которое ВК всегда показывает при создании проекта, закрыто автоматически.");
@@ -111,7 +110,7 @@ public sealed class WaterSupplyDemoGenerator : IProductDemoGenerator
         Refresh(setup, log);
         Check(log);
         CwPlatform.ResolveNotNull<ICwCadDocService>().ZoomAll();
-        global::Nanosoft.Studio.Studio.Instance.Workspace.SaveAll();
+        projects.SaveAll();
         log($"{demoId}: проект создан. Дальше вручную: WS_CALC → «Показать сеть».");
     }
 

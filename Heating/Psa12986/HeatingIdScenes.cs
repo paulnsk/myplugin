@@ -13,12 +13,11 @@ using Nanosoft.Utils.Point3d;
 namespace MyPlugin.Heating.Psa12986;
 
 /// <summary>
-/// Сцены PSA-12986 в Отоплении, каждая — новый проект (по умолчанию в C:\test\Psa12986\&lt;GUID&gt;).
+/// Сцены PSA-12986 в Отоплении, каждая — новый проект (по умолчанию в C:\test\&lt;demoId&gt;-&lt;время&gt;).
 /// BYPASS — коллизия id у байпаса.
 /// </summary>
 public sealed class HeatingIdScenesGenerator : IProductDemoGenerator
 {
-    private const string RootDirectory = @"C:\test\Psa12986";
     private const string Plan = "План 1";
     private const double NoteHeight = 400;
 
@@ -44,10 +43,10 @@ public sealed class HeatingIdScenesGenerator : IProductDemoGenerator
             console.AcadConsolePrint("\n" + line);
             log?.Invoke(line);
         }
-        var projects = new HierarchyTestProjectService(CwPlatform.ResolveNotNull<IAcadNetFactory>(), CwPlatform.ResolveNotNull<IEngProjectService>());
+        var projects = new HierarchyTestProjectService(CwPlatform.ResolveNotNull<IAcadNetFactory>(), CwPlatform.ResolveNotNull<IEngProjectService>(), CwPlatform.ResolveNotNull<ICwCadDocService>());
         var net = directory == null
-            ? projects.Create(ProjectTypes.Heating, RootDirectory)
-            : projects.Create(ProjectTypes.Heating, Path.GetDirectoryName(directory)!, Path.GetFileName(directory));
+            ? projects.Create(ProjectTypes.Heating, HierarchyTestProjectService.CommandDirectory(demoId), demoId)
+            : projects.Create(ProjectTypes.Heating, directory, Path.GetFileName(directory));
         if (net == null)
         {
             Log($"{demoId}: прежний проект не закрыт — сцена не создана.");
@@ -60,7 +59,7 @@ public sealed class HeatingIdScenesGenerator : IProductDemoGenerator
             CwPlatform.ResolveNotNull<IUgoBaseComponent>(), CwPlatform.ResolveNotNull<ICwCadDrawManager>(), typeof(TbFloorContour));
         build(net, contours, new HeatingIdObjects(setup));
         CwPlatform.ResolveNotNull<ICwCadDocService>().ZoomAll();
-        global::Nanosoft.Studio.Studio.Instance.Workspace.SaveAll();
+        projects.SaveAll();
         Log($"{demoId}: проект создан.");
         return true;
     }
