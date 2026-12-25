@@ -160,11 +160,10 @@ internal sealed class McpHierarchy3DTools
         };
     }
 
-    // Повторяет нумерацию IfcObjectFactory.CreateModelObjectId и фильтры HierarchyIfcGenerator в порядке выдачи объектов.
+    // Id считает сервис продукта ModelObjectIds, как в выгрузке IFC; фильтры повторяют HierarchyIfcGenerator.
     private static IdRecord[] Ids(IReadOnlyList<ModelObjectWithPlanObject> objects)
     {
-        var counters = new Dictionary<GlobalId, int>();
-        var issued = new HashSet<Guid>();
+        var modelObjectIds = new Nanosoft.Acad.BuildingModel.ModelObjectIds(objects.Select(x => x.ModelObject).ToArray());
         return objects.Select(item =>
         {
             var model = item.ModelObject;
@@ -186,16 +185,8 @@ internal sealed class McpHierarchy3DTools
             {
                 return record;
             }
-            if (subId == null)
-            {
-                counters.TryGetValue(model.Owner, out var counter);
-                counters[model.Owner] = counter + 1;
-                record.Counter = counter;
-            }
-            var id = model.Owner.ToGuid(subId ?? record.Counter);
-            var collided = !issued.Add(id);
-            record.IfcId = (model.PropertiesObject as IIfcGlobalIdProvider)?.IfcGlobalId ?? (collided ? null : id);
-            record.NotInIfc = record.IfcId == null ? "коллизия id: в IFC случайный" : null;
+            record.IfcId = (model.PropertiesObject as IIfcGlobalIdProvider)?.IfcGlobalId ?? modelObjectIds.IdOf(model);
+            record.NotInIfc = record.IfcId == null ? "пустой владелец" : null;
             return record;
         }).ToArray();
     }
@@ -222,7 +213,6 @@ internal sealed class McpHierarchy3DTools
         public string? NotInIfc;
         public Guid Owner;
         public int? SubId;
-        public int? Counter;
         public string Model = "";
         public string? Properties;
         public string Plan = "";

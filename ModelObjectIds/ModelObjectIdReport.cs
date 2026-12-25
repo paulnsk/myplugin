@@ -15,7 +15,7 @@ namespace MyPlugin.ModelObjectIds;
 /// <summary>
 /// Какие id получили объекты модели в настоящей выгрузке IFC (в память). Объект модели и элемент IFC сопоставляются
 /// по порядку: выгрузка создаёт по элементу на каждый невиртуальный объект, переданный фабрике IFC, и номера STEP растут.
-/// Id части выводится из владельца, если GlobalId = Owner.ToGuid(n); иначе он случайный (повтор id IFC заменяет Guid.NewGuid()).
+/// Id части выводится из владельца, если GlobalId = Owner.ToGuid(n), у вертикальных каналов — из IdOwner; иначе он случайный (повтор id IFC заменяет Guid.NewGuid()).
 /// </summary>
 internal sealed class ModelObjectIdReport
 {
@@ -124,7 +124,7 @@ internal sealed class ModelObjectIdReport
             var kind = $"{plan.AcId}|{model.GetType().Name}|{properties}|{subId}";
             ordinals[kind] = ordinals.GetValueOrDefault(kind) + 1;
             var bytes = product.Id.ToByteArray();
-            var derived = GlobalId.FromGuid(product.Id) == model.Owner;
+            var derived = GlobalId.FromGuid(product.Id) == ((model as VerticalCanalElementModel)?.IdOwner ?? model.Owner);
             var part = new IdPart(planObject, root, model.GetType().Name, properties, subId, Handle(model.Owner),
                 model.Owner.IsNull ? "" : net.OpenObject(model.Owner)?.GetType().Name ?? "не открылся",
                 product.Type, product.Id, derived ? BitConverter.ToInt32(bytes, 12) : null, $"{kind}|{ordinals[kind]}");
